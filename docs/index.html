@@ -159,7 +159,10 @@
 
     // Parse dollars as cents and percentages as basis points.
     function hundredths(id) {
-      const value = byId(id).value.trim();
+      let value = byId(id).value.trim();
+      if (id === "amount" && /^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(value)) {
+        value = value.replaceAll(",", "");
+      }
       if (!/^(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(value)) return NaN;
       return Math.round(Number(value) * 100);
     }
