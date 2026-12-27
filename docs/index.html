@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>定投分配计算器 · ETF Allocator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f3f6f4;
+      color: #163832;
+      font: 16px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    header, main { width: min(960px, 92%); margin: auto; }
+    header, .line, .field, .fund { display: flex; align-items: center; gap: 12px; }
+    header { padding: 24px 0; border-bottom: 1px solid #d6e1db; font-size: 19px; font-weight: 750; }
+    header::before {
+      content: "";
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: conic-gradient(#e7ab43 24%, transparent 24% 26%, #137561 26% 98%, transparent 98%);
+    }
+    h1 { margin: 48px 0 8px; font-size: clamp(28px, 4vw, 38px); }
+    h2, p { margin: 0; }
+    h2 { font-size: 20px; }
+    p, small, .field { color: #526961; }
+    .calculator {
+      margin: 28px 0 20px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    form, section { border-radius: 22px; padding: clamp(20px, 3vw, 34px); }
+    form { background: white; border: 1px solid #dce5df; }
+    .line { justify-content: space-between; }
+    button {
+      border: 0;
+      background: #e6f5ee;
+      color: #09644f;
+      font: inherit;
+      font-size: 14px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button:hover { background: #d2ede2; }
+    label, .labels { display: block; margin: 24px 0 8px; font-size: 14px; font-weight: 600; }
+    .field {
+      padding: 0 14px;
+      background: #fafcfb;
+      border: 1px solid #cedbd5;
+      border-radius: 12px;
+    }
+    .field:focus-within { outline: 2px solid #16816a; }
+    input {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      font-weight: 600;
+      color: #163832;
+      background: transparent;
+      border: 0;
+      padding: 13px 0;
+      outline: none;
+      text-transform: uppercase;
+    }
+    #amount { font-size: 24px; }
+    .pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+    .pair + .pair { margin-top: 12px; }
+    .pair input[inputmode] { text-align: right; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; background: #35bc97; }
+    .second .dot { background: #f2b84d; }
+    #status { margin-top: 18px; font-size: 14px; color: #09644f; }
+    #status.error { color: #ae3024; }
+    section { background: #103c35; color: white; }
+    .ring {
+      display: grid;
+      place-items: center;
+      width: min(214px, 100%);
+      aspect-ratio: 1;
+      margin: 20px auto 26px;
+      border-radius: 50%;
+      background: conic-gradient(#35bc97 var(--split), #f2b84d 0);
+    }
+    .center {
+      width: 82%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #103c35;
+      display: grid;
+      align-content: center;
+      text-align: center;
+    }
+    section small { color: #bdd4cd; }
+    #total { font-size: 21px; overflow-wrap: anywhere; }
+    .result { border-top: 1px solid #ffffff30; padding: 15px 0; flex-wrap: wrap; }
+    .result:last-child { padding-bottom: 0; }
+    .result strong { font-size: 20px; }
+    footer { text-align: center; padding-bottom: 28px; }
+    @media (max-width: 760px) {
+      .calculator { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
+      h1 { margin-top: 24px; }
+      header { padding: 16px 0; }
+      .field { gap: 8px; padding: 0 10px; }
+      .ring { width: 186px; }
+    }
+  </style>
+</head>
+<body>
+  <header>ETF Allocator</header>
+  <main>
+    <h1>定投分配计算器</h1>
+    <p>按目标权重分配本次投入，不计入已有持仓。</p>
+    <div class="calculator">
+      <form id="plan" autocomplete="off">
+        <div class="line">
+          <h2>投入计划</h2>
+          <button type="reset">恢复默认</button>
+        </div>
+        <label for="amount">本次投入金额</label>
+        <div class="field">$ <input id="amount" inputmode="decimal" value="10000"> USD</div>
+        <div class="pair labels"><span>ETF 代码</span><span>目标权重</span></div>
+        <div class="pair">
+          <div class="field"><span class="dot"></span><input id="first" aria-label="第一只 ETF 代码" value="VOO" maxlength="10"></div>
+          <div class="field"><input id="weight1" aria-label="第一只 ETF 权重百分比" inputmode="decimal" value="70"> %</div>
+        </div>
+        <div class="pair second">
+          <div class="field"><span class="dot"></span><input id="second" aria-label="第二只 ETF 代码" value="QQQM" maxlength="10"></div>
+          <div class="field"><input id="weight2" aria-label="第二只 ETF 权重百分比" inputmode="decimal" value="30"> %</div>
+        </div>
+        <p id="status" role="status"></p>
+      </form>
+      <section aria-live="polite">
+        <h2>分配结果</h2>
+        <div id="results" hidden>
+          <div class="ring">
+            <div class="center"><small>投入总额</small><strong id="total"></strong></div>
+          </div>
+          <div class="line result">
+            <div class="fund"><span class="dot"></span><b id="name1"></b><small id="percent1"></small></div>
+            <strong id="buy1"></strong>
+          </div>
+          <div class="line result second">
+            <div class="fund"><span class="dot"></span><b id="name2"></b><small id="percent2"></small></div>
+            <strong id="buy2"></strong>
+          </div>
+        </div>
+        <small id="pending">请先修正投入计划。</small>
+      </section>
+    </div>
+    <footer><small>仅在本机计算，不获取实时行情。示例仅供演示，不构成投资建议。</small></footer>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+    // Parse dollars as cents and percentages as basis points.
+    function hundredths(id) {
+      let value = byId(id).value.trim();
+      if (id === "amount" && /^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(value)) {
+        value = value.replaceAll(",", "");
+      }
+      if (!/^(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(value)) return NaN;
+      return Math.round(Number(value) * 100);
+    }
+
+    function showStatus(message, error) {
+      byId("status").textContent = message;
+      byId("status").classList.toggle("error", error);
+      byId("results").hidden = error;
+      byId("pending").hidden = !error;
+    }
+
+    function calculate() {
+      const cents = hundredths("amount");
+      const first = byId("first").value.trim().toUpperCase();
+      const second = byId("second").value.trim().toUpperCase();
+      const weight1 = hundredths("weight1");
+      const weight2 = hundredths("weight2");
+      if (!(cents > 0 && cents <= 99999999999)) {
+        return showStatus("请输入 0.01 至 999,999,999.99 美元，最多两位小数。", true);
+      }
+      if (!first || !second || first === second) {
+        return showStatus("请输入两个不同的 ETF 代码。", true);
+      }
+      if (![weight1, weight2].every(weight => weight >= 0 && weight <= 10000)) {
+        return showStatus("每项权重须为 0% 至 100%，最多两位小数。", true);
+      }
+      const sum = weight1 + weight2;
+      if (sum !== 10000) {
+        return showStatus(`当前合计 ${sum / 100}%，权重合计须为 100%。`, true);
+      }
+
+      // Assign the remainder to the second ETF so the amounts always add up.
+      const firstCents = Math.round(cents * weight1 / 10000);
+      byId("total").textContent = dollars.format(cents / 100);
+      byId("results").style.setProperty("--split", weight1 / 100 + "%");
+      byId("name1").textContent = first;
+      byId("name2").textContent = second;
+      byId("percent1").textContent = weight1 / 100 + "%";
+      byId("percent2").textContent = weight2 / 100 + "%";
+      byId("buy1").textContent = dollars.format(firstCents / 100);
+      byId("buy2").textContent = dollars.format((cents - firstCents) / 100);
+      showStatus("权重合计 100%", false);
+    }
+
+    byId("plan").addEventListener("input", calculate);
+    byId("plan").addEventListener("reset", () => requestAnimationFrame(calculate));
+    calculate();
+  </script>
+</body>
+</html>
